@@ -1,28 +1,40 @@
+import numpy as np
 import pandas as pd
 import joblib
 
+MODEL_DIR    = "model"
+NUMERIC_COLS = ['total_sqft', 'bath', 'bhk', 'sqft_per_bhk', 'log_sqft']
+
 def predict_price(location, sqft, bath, bhk, model_type="linear"):
-    columns = joblib.load("model/model_columns.pkl")
+    
+    columns = joblib.load(f"{MODEL_DIR}/model_columns.pkl")
 
-    data = {col: 0 for col in columns}
-    data['total_sqft'] = sqft
-    data['bath'] = bath
-    data['bhk'] = bhk
+    row = {col: 0 for col in columns}
 
-    if location in data:
-        data[location] = 1
+    row['total_sqft']   = sqft
+    row['bath']         = bath
+    row['bhk']          = bhk
+    row['sqft_per_bhk'] = sqft / bhk
+    row['log_sqft']     = np.log1p(sqft)
 
-    df = pd.DataFrame([data])
+    loc_col = location.strip()
+    if loc_col in row:
+        row[loc_col] = 1
+
+    df_input = pd.DataFrame([row])
 
     if model_type == "linear":
-        model = joblib.load("model/linear_model.pkl")
-        return model.predict(df)[0]
+        model     = joblib.load(f"{MODEL_DIR}/linear_model.pkl")
+        pred_log  = model.predict(df_input)[0]
 
     elif model_type == "poly":
-        poly_model = joblib.load("model/poly_model.pkl")
-        poly = joblib.load("model/poly_transform.pkl")
+        poly_tf   = joblib.load(f"{MODEL_DIR}/poly_transform.pkl")
+        poly_model= joblib.load(f"{MODEL_DIR}/poly_model.pkl")
+        X_poly    = poly_tf.transform(df_input[NUMERIC_COLS])
+        pred_log  = poly_model.predict(X_poly)[0]
 
-        numeric_cols = ['total_sqft', 'bath', 'bhk']
-        df_poly = poly.transform(df[numeric_cols])
+    else:
+        raise ValueError(f"Unknown model_type '{model_type}'. Use 'linear' or 'poly'.")
 
-        return poly_model.predict(df_poly)[0]
+    price = np.expm1(pred_log)
+    return round(float(price), 2)

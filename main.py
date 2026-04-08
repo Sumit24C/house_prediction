@@ -1,26 +1,33 @@
+import sys
+
 from src.preprocess import load_and_clean_data
-from src.train import train_models
-from src.evaluate import evaluate_models
-from src.predict import predict_price
+from src.train      import train_models
+from src.evaluate   import evaluate_models
+from src.predict    import predict_price
+
 
 def main():
+    force_retrain = '--retrain' in sys.argv
+
     data_path = "data/Bengaluru_House_Data.csv"
 
-    print("Loading and cleaning data...")
+    print("Loading and cleaning data …")
     df = load_and_clean_data(data_path)
-    print("Data cleaned")
+    print(f"Data cleaned → {df.shape[0]:,} rows, {df.shape[1]} columns\n")
 
-    print("Training models...")
-    linear_model, poly_model, poly, X_test, y_test = train_models(df)
-    print("Training finished")
+    linear_model, poly_model, poly_tf, columns, X_test, y_test_log, trained = \
+        train_models(df, force_retrain=force_retrain)
 
-    print("Evaluating models...")
-    evaluate_models(linear_model, poly_model, poly, X_test, y_test)
-    print("Done")
+    if trained:
+        print("Training complete.\n")
 
-    print("\nSample Prediction:")
-    price = predict_price("Kothanur", 1200, 2, 2)
-    print("Predicted Price:", price)
+    print("Evaluating models …")
+    evaluate_models(linear_model, poly_model, poly_tf, X_test, y_test_log)
+
+    print("Sample Predictions (location='Kothanur', 1200 sqft, 2 bath, 2 BHK):")
+    for mtype in ("linear", "poly"):
+        price = predict_price("Kothanur", sqft=1200, bath=2, bhk=2, model_type=mtype)
+        print(f"  {mtype.capitalize():>10} → ₹ {price:.2f} Lakhs")
 
 if __name__ == "__main__":
     main()
